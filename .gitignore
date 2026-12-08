@@ -1,6 +1,4 @@
-.env
-mise.local.toml
-mise.*.local.toml
+.mise/config.local.toml
 __pycache__/
 *.pyc
 bin/

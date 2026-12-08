@@ -1,6 +1,6 @@
 # Development tooling
 
-`mise.toml` declares tool versions, simple command tasks, and the `all` sequence.
+`.mise/config.toml` declares tool versions, simple command tasks, and the `all` sequence.
 mise automatically discovers executable Python tasks in `.mise/tasks/`; their
 `#MISE` comments declare descriptions and dependencies. mise installs Go, Python,
 golangci-lint, and the Go command-line tools. Python scripts use only the standard
@@ -8,17 +8,17 @@ library and work on Windows, Linux, and macOS.
 
 ## Setup and configuration
 
-Install [mise](https://mise.jdx.dev/getting-started.html), review `mise.toml`, and run
+Install [mise](https://mise.jdx.dev/getting-started.html), review `.mise/config.toml`, and run
 `mise trust` followed by `mise install`. Git must be available for repository
 maintenance. GitHub CLI (`gh`) must be installed and authenticated for releases.
 
 Tool versions are explicit in `[tools]`. Keep the Go version aligned with `go.mod`.
 Go command-line packages use mise's [go backend](https://mise.jdx.dev/dev-tools/backends/go.html).
 golangci-lint uses its published binary. To change a tool version, edit its entry
-in `mise.toml` and run `mise install`.
+in `.mise/config.toml` and run `mise install`.
 
-For private environment variables, copy `mise.local.toml.example` to
-`mise.local.toml`, replace the example values, and run `mise trust` if prompted.
+For private environment variables, copy `.mise/config.local.toml.example` to
+`.mise/config.local.toml`, replace the example values, and run `mise trust` if prompted.
 mise applies its `[env]` values to tasks and `mise exec` commands. Local mise
 configuration files are ignored by Git.
 
@@ -42,6 +42,7 @@ Run tasks as `mise run <name>`. `mise run` or `mise tasks ls` lists available ta
 | `vendor` | Runs `go mod tidy` and `go mod vendor`. |
 | `deps` | Tidies modules and lists direct dependencies with available updates. |
 | `release` | Validates, tags, pushes, and publishes a Go module release. |
+| `doctor` | Prints an ok or FAIL line per check: required tools are on PATH, `go.mod` and mise share the Go major.minor version, and task scripts are executable. Fails if any check fails. Not part of `all`. |
 
 `test` streams combined Go test output to the terminal and writes a UTF-8 log to
 `.test-results/unit-<timestamp>.log`. The task fails when tests fail. `all` removes
@@ -89,6 +90,7 @@ tag and the GitHub command to retry after checking for an existing release.
 
 ## Troubleshooting
 
+Run `mise run doctor` first; it names each problem and how to fix it.
 If mise reports untrusted configuration, review the file it names and run
 `mise trust`. If a tool is missing, run `mise install`. Use `mise exec -- <command>`
 to run a tool with the project's versions without activating mise in your shell.
