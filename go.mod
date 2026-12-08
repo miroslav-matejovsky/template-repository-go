@@ -1,4 +1,4 @@
-module github.com/miroslav-matejovsky/todo
+module github.com/miroslav-matejovsky/template-repository-go
 
 go 1.27.3
 
