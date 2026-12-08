@@ -8,7 +8,7 @@
   "editor.formatOnSave": true,
   "editor.wordWrap": "off",
   "editor.tabSize": 2,
-  "editor.fontSize": 14,
+  "editor.fontSize": 15,
   "editor.fontFamily": "MesloLGS Nerd Font",
   "editor.acceptSuggestionOnEnter": "smart",
   "search.exclude": {
