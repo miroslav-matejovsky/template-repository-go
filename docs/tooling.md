@@ -43,6 +43,7 @@ Run tasks as `mise run <name>`. `mise run` or `mise tasks ls` lists available ta
 | `deps` | Tidies modules and lists direct dependencies with available updates. |
 | `release` | Validates, tags, pushes, and publishes a Go module release. |
 | `doctor` | Prints an ok or FAIL line per check: required tools are on PATH, `go.mod` and mise share the Go major.minor version, and task scripts are executable. Fails if any check fails. Not part of `all`. |
+| `gcpr` | Git close pull request. On `mirmat-wip` with a clean tree and no `mirmat-wip` branch on origin: switches to `main`, pulls, deletes and recreates `mirmat-wip` from `main`, and pushes it with upstream tracking. Stops without changes if any precondition fails. Pull requests are managed manually. |
 
 `test` streams combined Go test output to the terminal and writes a UTF-8 log to
 `.test-results/unit-<timestamp>.log`. The task fails when tests fail. `all` removes

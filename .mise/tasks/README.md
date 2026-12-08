@@ -7,6 +7,7 @@ mise automatically discovers these executable Python scripts:
 - `test.py`: run Go tests after `test:tasks`, save a log, and preserve the exit code.
 - `release.py`: validate and publish a tagged Go module release.
 - `doctor.py`: check the development environment; add project-specific checks here.
+- `gcpr.py`: after a merged pull request, recreate the `mirmat-wip` work branch from latest `main`.
 
 Each script starts with a Python shebang and declares its task metadata with
 `#MISE` comments. mise exposes names without `.py`, such as `mise run clean`.

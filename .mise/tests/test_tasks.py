@@ -16,6 +16,7 @@ sys.path.insert(0, str(TASKS_DIRECTORY))
 import clean
 import deadcode
 import doctor
+import gcpr
 import release
 import test as go_test
 
@@ -231,6 +232,61 @@ class ReleaseTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, "tag v1.2.3 was pushed"):
             self.release_commands("1.2.3", {command: subprocess.CalledProcessError(1, command)})
+
+
+class GcprTests(unittest.TestCase):
+    def gcpr_commands(self, overrides=None):
+        responses = {
+            ("git", "rev-parse", "--abbrev-ref", "HEAD"): "mirmat-wip",
+            ("git", "status", "--porcelain"): "",
+            ("git", "ls-remote", "--heads", "origin", "refs/heads/mirmat-wip"): "",
+        }
+        responses.update(overrides or {})
+        self.commands = []
+
+        def run(args, **kwargs):
+            self.commands.append(args)
+            value = responses.get(tuple(args), "")
+            if isinstance(value, Exception):
+                raise value
+            return subprocess.CompletedProcess(args, 0, value)
+
+        with patch("gcpr.subprocess.run", side_effect=run), contextlib.redirect_stdout(io.StringIO()):
+            gcpr.close_pull_request()
+        return self.commands
+
+    def test_recreates_branch_from_latest_main(self):
+        commands = self.gcpr_commands()
+        self.assertEqual(commands[-5:], [
+            ["git", "switch", "main"],
+            ["git", "pull", "--ff-only"],
+            ["git", "branch", "-D", "mirmat-wip"],
+            ["git", "switch", "-c", "mirmat-wip"],
+            ["git", "push", "-u", "origin", "mirmat-wip"],
+        ])
+
+    def test_preconditions_prevent_branch_changes(self):
+        cases = [
+            ({("git", "rev-parse", "--abbrev-ref", "HEAD"): "main"}, "must be on mirmat-wip"),
+            ({("git", "status", "--porcelain"): " M README.md"}, "uncommitted changes"),
+            (
+                {("git", "ls-remote", "--heads", "origin", "refs/heads/mirmat-wip"):
+                    "abc123\trefs/heads/mirmat-wip"},
+                "still exists on origin",
+            ),
+        ]
+        for overrides, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    self.gcpr_commands(overrides)
+                for command in self.commands:
+                    self.assertNotIn(command[1], ["switch", "pull", "branch", "push"])
+
+    def test_failed_pull_keeps_local_branch(self):
+        command = ("git", "pull", "--ff-only")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.gcpr_commands({command: subprocess.CalledProcessError(1, command)})
+        self.assertNotIn(["git", "branch", "-D", "mirmat-wip"], self.commands)
 
 
 if __name__ == "__main__":
