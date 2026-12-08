@@ -6,6 +6,7 @@ mise automatically discovers these executable Python scripts:
 - `deadcode.py`: report unreachable functions and tool errors as failures.
 - `test.py`: run Go tests after `test:tasks`, save a log, and preserve the exit code.
 - `release.py`: validate and publish a tagged Go module release.
+- `doctor.py`: check the development environment; add project-specific checks here.
 
 Each script starts with a Python shebang and declares its task metadata with
 `#MISE` comments. mise exposes names without `.py`, such as `mise run clean`.
