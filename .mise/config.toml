@@ -8,7 +8,7 @@ GOFLAGS = "-mod=mod"
 
 # Explicit development tool versions. Keep Go aligned with go.mod.
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 python = "3.15.2"
 # Use the published linter binary; Go CLI packages are built by the go: backend.
 golangci-lint = "2.15.0"
