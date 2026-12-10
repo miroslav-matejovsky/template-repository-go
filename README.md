@@ -11,7 +11,8 @@ mise run all
 ```
 
 Use `mise tasks ls` to list tasks, `mise run doctor` to check your setup,
-`mise run test` to run tests, and `mise run run` to start the example application.
+`mise run dev` to inspect the `dev/` folder, `mise run test` to run tests, and
+`mise run run` to start the example application.
 
 See [development tooling](docs/tooling.md) for configuration, maintenance, and
 release commands. The [documentation index](docs/README.md) lists technical guides.

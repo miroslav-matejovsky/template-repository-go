@@ -4,6 +4,7 @@ mise automatically discovers these executable Python scripts:
 
 - `clean.py`: remove generated artifacts without following directory links.
 - `deadcode.py`: report unreachable functions and tool errors as failures.
+- `dev.py`: show a summarized or detailed overview of the `dev/` folder.
 - `test.py`: run Go tests after `test:tasks`, save a log, and preserve the exit code.
 - `release.py`: validate and publish a tagged Go module release.
 - `doctor.py`: check the development environment; add project-specific checks here.

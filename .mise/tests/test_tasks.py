@@ -15,6 +15,7 @@ sys.path.insert(0, str(TASKS_DIRECTORY))
 
 import clean
 import deadcode
+import dev as dev_overview
 import doctor
 import gcpr
 import release
@@ -287,6 +288,193 @@ class GcprTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.gcpr_commands({command: subprocess.CalledProcessError(1, command)})
         self.assertNotIn(["git", "branch", "-D", "mirmat-wip"], self.commands)
+
+
+class DevOverviewTests(unittest.TestCase):
+    def make_dev(self, root):
+        dev_dir = root / "dev"
+        for category in dev_overview.CATEGORIES:
+            category_dir = dev_dir / category
+            category_dir.mkdir(parents=True)
+            (category_dir / "README.md").write_text(f"# {category.title()}\n", encoding="utf-8")
+        return dev_dir
+
+    def test_empty_categories_show_zero_in_summary_and_none_in_detailed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.make_dev(root)
+            reports = dev_overview.scan_dev(root)
+            summary = dev_overview.format_overview(reports)
+            self.assertIn("dev overview (summary)", summary)
+            for category in dev_overview.CATEGORIES:
+                self.assertRegex(summary, rf"{category}\s+0\b")
+            detailed = dev_overview.format_overview(reports, detailed=True)
+            self.assertIn("dev overview (detailed)", detailed)
+            for category in dev_overview.CATEGORIES:
+                self.assertIn(f"{category} (0)\n  (none)", detailed)
+
+    def test_scans_all_categories_and_ignores_readme_and_hidden_entries(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dev_dir = self.make_dev(root)
+
+            # Plan with two numbered steps and non-step docs.
+            plan_dir = dev_dir / "plans" / "auth-migration"
+            plan_dir.mkdir()
+            (plan_dir / "README.md").write_text("# Auth Migration\n", encoding="utf-8")
+            (plan_dir / "01-contracts.md").write_text("# Step 1\n", encoding="utf-8")
+            (plan_dir / "02-handlers.md").write_text("# Step 2\n", encoding="utf-8")
+            (plan_dir / "progress.md").write_text("# Progress\n", encoding="utf-8")
+            (dev_dir / "plans" / ".hidden-dir").mkdir()
+
+            # Two studies, one with open-questions.md.
+            study_a = dev_dir / "studies" / "cache-options"
+            study_a.mkdir()
+            (study_a / "README.md").write_text("# Cache Options\n", encoding="utf-8")
+            (study_a / "open-questions.md").write_text("- Which TTL?\n", encoding="utf-8")
+            study_b = dev_dir / "studies" / "storage-layout"
+            study_b.mkdir()
+            (study_b / "README.md").write_text("# Storage Layout\n", encoding="utf-8")
+
+            # Issue with YAML front matter.
+            (dev_dir / "issues" / "crash-on-empty.md").write_text(
+                '---\nstatus: "Observed"\nkind: "Regression"\n'
+                'complexity: "medium"\nseverity: "major"\n---\n\n'
+                "# Crash on Empty Input\n",
+                encoding="utf-8",
+            )
+            (dev_dir / "issues" / ".DS_Store").write_text("noise", encoding="utf-8")
+
+            # Backlog item with YAML front matter.
+            (dev_dir / "backlog" / "add-metrics.md").write_text(
+                '---\nvalue: "High"\neffort: "M"\ncomplexity: "easy"\n---\n\n'
+                "# Add Metrics\n",
+                encoding="utf-8",
+            )
+
+            # Principle.
+            (dev_dir / "principles" / "evidence.md").write_text(
+                "# Evidence Before Assumption\n", encoding="utf-8",
+            )
+
+            reports = dev_overview.scan_dev(root)
+            summary = dev_overview.format_overview(reports)
+            self.assertIn("auth-migration", summary)
+            self.assertIn("cache-options, storage-layout", summary)
+            self.assertIn("crash-on-empty", summary)
+            self.assertIn("add-metrics", summary)
+            self.assertIn("evidence", summary)
+            self.assertNotIn("README", summary)
+            self.assertNotIn(".hidden-dir", summary)
+            self.assertNotIn(".DS_Store", summary)
+
+            detailed = dev_overview.format_overview(reports, detailed=True)
+            self.assertIn("- auth-migration: Auth Migration (2 steps)", detailed)
+            self.assertIn("- cache-options: Cache Options [open-questions.md]", detailed)
+            self.assertIn("- storage-layout: Storage Layout", detailed)
+            self.assertNotIn("Storage Layout [open-questions.md]", detailed)
+            self.assertIn(
+                "- crash-on-empty: Crash on Empty Input "
+                "[severity=major, status=Observed, kind=Regression, complexity=medium]",
+                detailed,
+            )
+            self.assertIn(
+                "- add-metrics: Add Metrics [value=High, effort=M, complexity=easy]",
+                detailed,
+            )
+            self.assertIn("- evidence: Evidence Before Assumption", detailed)
+
+    def test_exceeding_limit_summarizes_instead_of_listing_items(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dev_dir = self.make_dev(root)
+            values = ["Critical", "High", "High", "Medium", "Low", "Low"]
+            for index, value in enumerate(values, start=1):
+                (dev_dir / "backlog" / f"item-{index}.md").write_text(
+                    f'---\nvalue: "{value}"\neffort: "S"\n---\n\n# Item {index}\n',
+                    encoding="utf-8",
+                )
+
+            reports = dev_overview.scan_dev(root)
+            summary = dev_overview.format_overview(reports, detailed=False, limit=5)
+            self.assertIn("Critical: 1, High: 2, Medium: 1, Low: 2", summary)
+            self.assertNotIn("item-1", summary)
+
+            detailed_capped = dev_overview.format_overview(reports, detailed=True, limit=5)
+            self.assertIn("backlog (6)", detailed_capped)
+            self.assertIn("summarized (exceeds limit of 5)", detailed_capped)
+            self.assertIn("Critical: 1, High: 2, Medium: 1, Low: 2", detailed_capped)
+            self.assertNotIn("- item-1:", detailed_capped)
+
+            detailed_unlimited = dev_overview.format_overview(reports, detailed=True, limit=0)
+            for index in range(1, 7):
+                self.assertIn(f"- item-{index}: Item {index}", detailed_unlimited)
+
+    def test_exceeding_limit_summarizes_issues_and_studies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dev_dir = self.make_dev(root)
+            for name, severity in [("a", "major"), ("b", "Major"), ("c", "minor")]:
+                (dev_dir / "issues" / f"{name}.md").write_text(
+                    f'---\nseverity: "{severity}"\n---\n\n# Issue {name}\n',
+                    encoding="utf-8",
+                )
+            for name, has_questions in [("s1", True), ("s2", False), ("s3", True)]:
+                study_dir = dev_dir / "studies" / name
+                study_dir.mkdir()
+                (study_dir / "README.md").write_text(f"# Study {name}\n", encoding="utf-8")
+                if has_questions:
+                    (study_dir / "open-questions.md").write_text("- Question?\n", encoding="utf-8")
+
+            reports = dev_overview.scan_dev(root)
+            summary = dev_overview.format_overview(reports, detailed=False, limit=2)
+            self.assertIn("major: 2, minor: 1", summary)
+            self.assertIn("2 with open-questions.md", summary)
+            self.assertNotIn("s1", summary)
+
+    def test_missing_dev_directory_raises_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(FileNotFoundError):
+                dev_overview.scan_dev(Path(directory))
+
+    def test_missing_category_directory_reported_visibly(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "dev" / "plans").mkdir(parents=True)
+            reports = dev_overview.scan_dev(root)
+            summary = dev_overview.format_overview(reports)
+            self.assertRegex(summary, r"studies\s+missing")
+            detailed = dev_overview.format_overview(reports, detailed=True)
+            self.assertIn("studies (missing)", detailed)
+
+    def test_cli_switches_between_summary_and_detailed_and_validates_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            dev_dir = self.make_dev(root)
+            (dev_dir / "principles" / "evidence.md").write_text(
+                "# Evidence Before Assumption\n", encoding="utf-8",
+            )
+
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(dev_overview.main([], root=root), 0)
+            self.assertIn("dev overview (summary)", stdout.getvalue())
+
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(dev_overview.main(["--detailed"], root=root), 0)
+            self.assertIn("dev overview (detailed)", stdout.getvalue())
+            self.assertIn("- evidence: Evidence Before Assumption", stdout.getvalue())
+
+            with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                self.assertEqual(dev_overview.main(["-s"], root=root), 0)
+            self.assertIn("dev overview (summary)", stdout.getvalue())
+
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                dev_overview.main(["--limit", "-1"], root=root)
+            self.assertNotEqual(error.exception.code, 0)
+
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                dev_overview.main(["-s", "-d"], root=root)
+            self.assertNotEqual(error.exception.code, 0)
 
 
 if __name__ == "__main__":
