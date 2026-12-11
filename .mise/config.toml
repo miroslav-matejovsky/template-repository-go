@@ -25,13 +25,9 @@ antigravity-cli = "latest"
 claude-code = "latest"
 
 [task_config]
-# Pin shared task packs to a semver tag; keep .mise/tasks last for local overrides.
+# Pin shared task packs to a semver tag.
 includes = [
   "git::https://github.com/miroslav-matejovsky/mise-tasks.git//tasks/common?ref=v0.1.0",
   "git::https://github.com/miroslav-matejovsky/mise-tasks.git//tasks/go?ref=v0.1.0",
-  ".mise/tasks",
+  # Append ".mise/tasks" last if this repository adds project-local file tasks.
 ]
-
-[tasks."test:tasks"]
-description = "Run unit tests for project-local Python tasks"
-run = "python -m unittest discover -s .mise/tests -p test_*.py"
