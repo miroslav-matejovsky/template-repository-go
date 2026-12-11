@@ -1,16 +1,24 @@
 # Development tooling
 
-`.mise/config.toml` declares tool versions, simple command tasks, and the `all` sequence.
-mise automatically discovers executable Python tasks in `.mise/tasks/`; their
-`#MISE` comments declare descriptions and dependencies. mise installs Go, Python,
-golangci-lint, and the Go command-line tools. Python scripts use only the standard
-library and work on Windows, Linux, and macOS.
+`.mise/config.toml` declares tool versions and remote task includes from
+[mise-tasks](https://github.com/miroslav-matejovsky/mise-tasks) (`tasks/common` and
+`tasks/go`, pinned to a semver tag). mise installs Go, Python, golangci-lint, and
+the Go command-line tools. Shared Python task scripts use only the standard library
+and work on Windows, Linux, and macOS.
 
 ## Setup and configuration
 
 Install [mise](https://mise.jdx.dev/getting-started.html), review `.mise/config.toml`, and run
 `mise trust` followed by `mise install`. Git must be available for repository
-maintenance. GitHub CLI (`gh`) must be installed and authenticated for releases.
+maintenance and fetching remote task includes. GitHub CLI (`gh`) must be installed
+and authenticated for releases.
+
+Remote `git::` task includes require `[settings] experimental = true` in
+`.mise/config.toml`. Shared task packs are pinned to a semver tag (such as
+`?ref=v0.1.0`) so mise's remote git cache stays predictable. To update shared tasks,
+bump the `?ref=` tag in `.mise/config.toml`. To override a shared task locally,
+define an inline `[tasks.<name>]` in `.mise/config.toml`, or append `".mise/tasks"`
+last in `task_config.includes` for project-local executable scripts.
 
 Tool versions are explicit in `[tools]`. Keep the Go version aligned with `go.mod`.
 Go command-line packages use mise's [go backend](https://mise.jdx.dev/dev-tools/backends/go.html).
@@ -25,6 +33,7 @@ configuration files are ignored by Git.
 ## Tasks
 
 Run tasks as `mise run <name>`. `mise run` or `mise tasks ls` lists available tasks.
+All tasks come from `mise-tasks` (`tasks/common` and `tasks/go`).
 
 | Task | Behavior |
 | --- | --- |
@@ -36,35 +45,18 @@ Run tasks as `mise run <name>`. `mise run` or `mise tasks ls` lists available ta
 | `deadcode` | Checks `./cmd/...`; fails on findings or tool errors. |
 | `arch-lint` | Checks package dependencies using `.go-arch-lint.yml`. |
 | `lint` | Runs golangci-lint using `.golangci.yml`. |
-| `test` | Runs Python task tests, then Go unit tests with gotestsum. |
-| `test:tasks` | Runs Python task unit tests independently. |
+| `test` | Runs Go unit tests with gotestsum. |
 | `run` | Starts the example application with `go run ./cmd/...`. |
 | `vendor` | Runs `go mod tidy` and `go mod vendor`. |
 | `deps` | Tidies modules and lists direct dependencies with available updates. |
 | `release` | Validates, tags, pushes, and publishes a Go module release. |
-| `doctor` | Prints an ok or FAIL line per check: required tools are on PATH, `go.mod` and mise share the Go major.minor version, and task scripts are executable. Fails if any check fails. Not part of `all`. |
+| `doctor` | Template placeholder; prints a notice that no checks are performed yet. Override locally when a project needs custom checks. Not part of `all`. |
+| `dev` | Shows an overview of `dev/` (`plans`, `studies`, `issues`, `backlog`, `principles`). Defaults to a summarized view (`-s`/`--summary`); pass `-d`/`--detailed` to list items per category. Categories exceeding `--limit` (default `5`; `0` disables the limit) fall back to a summarized view. |
 | `gcpr` | Git close pull request. On `mirmat-wip` with a clean tree and no `mirmat-wip` branch on origin: switches to `main`, pulls, deletes and recreates `mirmat-wip` from `main`, and pushes it with upstream tracking. Stops without changes if any precondition fails. Pull requests are managed manually. |
 
 `test` streams combined Go test output to the terminal and writes a UTF-8 log to
 `.test-results/unit-<timestamp>.log`. The task fails when tests fail. `all` removes
 previous logs during cleanup.
-
-Run the Python task tests independently with:
-
-```text
-mise run test:tasks
-```
-
-Python task tests live in `.mise/tests/test_tasks.py` and use unittest discovery.
-They use temporary files and mocked tools. They do not publish releases or
-start the application. Directory-link coverage is skipped when the host does not
-allow symlink creation.
-
-Python file tasks have `#!/usr/bin/env python` shebangs and LF line endings.
-Their executable bits are stored in Git so mise discovers and executes them on
-Linux and macOS. When adding a task from Windows, use
-`git add --chmod=+x -- .mise/tasks/<name>.py`. mise reads the shebang on Windows to
-select the Python interpreter. Task names omit the `.py` extension.
 
 ## Dependencies
 
@@ -91,7 +83,6 @@ tag and the GitHub command to retry after checking for an existing release.
 
 ## Troubleshooting
 
-Run `mise run doctor` first; it names each problem and how to fix it.
 If mise reports untrusted configuration, review the file it names and run
 `mise trust`. If a tool is missing, run `mise install`. Use `mise exec -- <command>`
 to run a tool with the project's versions without activating mise in your shell.

@@ -8,8 +8,24 @@
   "editor.formatOnSave": true,
   "editor.wordWrap": "off",
   "editor.tabSize": 2,
-  "editor.fontSize": 14,
-  "editor.fontFamily": "MesloLGS Nerd Font",
+  "editor.fontSize": 15,
+  // "editor.fontFamily": "MesloLGS Nerd Font",
+  // "editor.fontFamily": "'JetBrainsMonoNL Nerd Font Mono'",
+  "editor.fontFamily": "'MonaspiceAr Nerd Font'",
+  "editor.fontLigatures": "'calt', 'ss01', 'ss02', 'ss03', 'ss04', 'ss05', 'ss06', 'ss07', 'ss08', 'liga'", // VS Code's built-in textMateRules only toggles italic/bold/underline; mixing two separate font families for comments vs. code requires either the Custom CSS and JS Loader extension or italic styling within Neon
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": [
+          "comment",
+          "punctuation.definition.comment"
+        ],
+        "settings": {
+          "fontStyle": ""
+        }
+      }
+    ]
+  },
   "editor.acceptSuggestionOnEnter": "smart",
   "search.exclude": {
     "**/*.svg": true,
