@@ -1,6 +1,10 @@
 # use 'mise outdated --bump' to see outdated dependencies
 # use 'mise upgrade --minimum-release-age 0s claude-code' to upgrade the dependency immediately
-# use 'mise ls --currnet' to see available tasks
+# use 'mise tasks ls' to see available tasks
+
+[settings]
+# Required for remote git:: task_config.includes.
+experimental = true
 
 [env]
 # Keep the third-party vendor snapshot read-only as dependencies evolve.
@@ -20,59 +24,14 @@ gh = "latest"
 antigravity-cli = "latest"
 claude-code = "latest"
 
-[tasks.default]
-description = "Show available tasks"
-run = "mise tasks ls"
-
-[tasks.tidy]
-description = "Tidy Go module dependencies"
-run = "go mod tidy"
-
-[tasks.fmt]
-description = "Format Go code"
-run = "go fmt ./..."
-
-[tasks.vet]
-description = "Check Go code for potential issues"
-run = "go vet ./..."
-
-[tasks.arch-lint]
-description = "Check package dependencies and architecture rules"
-run = "go-arch-lint check"
-
-[tasks.lint]
-description = "Run golangci-lint"
-run = "golangci-lint run ./..."
+[task_config]
+# Pin shared task packs to a semver tag; keep .mise/tasks last for local overrides.
+includes = [
+  "git::https://github.com/miroslav-matejovsky/mise-tasks.git//tasks/common?ref=v0.1.0",
+  "git::https://github.com/miroslav-matejovsky/mise-tasks.git//tasks/go?ref=v0.1.0",
+  ".mise/tasks",
+]
 
 [tasks."test:tasks"]
-description = "Run Python task unit tests"
+description = "Run unit tests for project-local Python tasks"
 run = "python -m unittest discover -s .mise/tests -p test_*.py"
-
-[tasks.all]
-description = "Run all checks and tests before considering work complete"
-# Run in order: cleanup and module changes must finish before checks and tests.
-run = [
-  { task = "clean" },
-  { task = "tidy" },
-  { task = "fmt" },
-  { task = "vet" },
-  { task = "deadcode" },
-  { task = "arch-lint" },
-  { task = "lint" },
-  { task = "test" },
-]
-
-[tasks.run]
-description = "Run the application for development"
-run = "go run ./cmd/..."
-
-[tasks.vendor]
-description = "Re-sync vendor after changing dependencies"
-run = ["go mod tidy", "go mod vendor"]
-
-[tasks.deps]
-description = "List direct dependencies and available updates; then use mise run vendor"
-run = [
-  "go mod tidy",
-  'go list -mod=readonly -u -m -f "{% raw %}{{if not .Indirect}}{{.}}{{end}}{% endraw %}" all',
-]

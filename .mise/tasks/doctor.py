@@ -14,6 +14,12 @@ from typing import Callable, Optional
 REQUIRED_TOOLS = ["git", "go", "golangci-lint", "deadcode", "gotestsum", "go-arch-lint", "gh"]
 
 
+def project_root() -> Path:
+    """Resolve the target project root from MISE_PROJECT_ROOT or cwd."""
+    env_root = os.environ.get("MISE_PROJECT_ROOT", "").strip()
+    return Path(env_root) if env_root else Path.cwd()
+
+
 def missing_tools(tools: list[str], which: Callable[[str], Optional[str]] = shutil.which) -> list[str]:
     """Return tools that are not found on PATH."""
     return [tool for tool in tools if not which(tool)]
@@ -72,4 +78,4 @@ def diagnose(root: Path, which: Callable[[str], Optional[str]] = shutil.which) -
 
 
 if __name__ == "__main__":
-    raise SystemExit(diagnose(Path.cwd()))
+    raise SystemExit(diagnose(project_root()))
